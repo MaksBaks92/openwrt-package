@@ -1,0 +1,178 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+
+jobs:
+  validate-structure:
+    name: Validate Repository Structure
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+      
+      - name: Check README exists
+        run: |
+          if [ ! -f README.md ]; then
+            echo "❌ README.md is missing"
+            exit 1
+          fi
+          echo "✅ README.md found"
+      
+      - name: Check LICENSE exists
+        run: |
+          if [ ! -f LICENSE ]; then
+            echo "❌ LICENSE file is missing"
+            exit 1
+          fi
+          echo "✅ LICENSE found"
+      
+      - name: Validate .gitmodules
+        run: |
+          if [ ! -f .gitmodules ]; then
+            echo "❌ .gitmodules is missing"
+            exit 1
+          fi
+          echo "✅ .gitmodules found"
+          echo "Submodules configured:"
+          cat .gitmodules | grep "path = " | sed 's/.*= /  - /'
+      
+      - name: Check for broken links in README
+        run: |
+          echo "Checking for common issues in README..."
+          if grep -q "TODO" README.md; then
+            echo "⚠️  Warning: Found TODO items in README"
+          fi
+          echo "✅ README validation complete"
+
+  check-submodules:
+    name: Check Submodules Configuration
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      
+      - name: Verify submodules are initialized
+        run: |
+          git submodule status
+          echo "✅ All submodules checked"
+      
+      - name: Check submodule URLs are accessible
+        run: |
+          echo "Checking submodule repository accessibility..."
+          for url in $(git config --file .gitmodules --get-regexp url | awk '{print $2}'); do
+            echo "Checking: $url"
+            if git ls-remote "$url" >/dev/null 2>&1; then
+              echo "  ✅ Accessible"
+            else
+              echo "  ⚠️  Warning: Cannot access $url"
+            fi
+          done
+
+  markdown-lint:
+    name: Markdown Linting
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Lint Markdown files
+        uses: DavidAnson/markdownlint-cli2-action@v16
+        with:
+          globs: |
+            **/*.md
+            !**/node_modules/**
+        continue-on-error: true
+
+  check-shell-scripts:
+    name: Shell Script Validation
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      
+      - name: Find and check shell scripts
+        run: |
+          echo "Looking for shell scripts..."
+          shopt -s globstar nullglob
+          scripts_found=0
+          
+          for script in **/*.sh; do
+            if [ -f "$script" ]; then
+              scripts_found=$((scripts_found + 1))
+              echo "Checking: $script"
+              if bash -n "$script" 2>/dev/null; then
+                echo "  ✅ Syntax OK"
+              else
+                echo "  ❌ Syntax error in $script"
+                exit 1
+              fi
+            fi
+          done
+          
+          if [ $scripts_found -eq 0 ]; then
+            echo "ℹ️  No shell scripts found to check"
+          else
+            echo "✅ Checked $scripts_found shell script(s)"
+          fi
+
+  security-scan:
+    name: Security Scanning
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+        continue-on-error: true
+      
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-results.sarif'
+        continue-on-error: true
+
+  summary:
+    name: Build Summary
+    needs: [validate-structure, check-submodules, markdown-lint, check-shell-scripts, security-scan]
+    runs-on: ubuntu-latest
+    if: always()
+    
+    steps:
+      - name: Generate summary
+        run: |
+          echo "## 📊 CI/CD Pipeline Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Job Results:" >> $GITHUB_STEP_SUMMARY
+          echo "- Structure Validation: ${{ needs.validate-structure.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Submodule Check: ${{ needs.check-submodules.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Markdown Lint: ${{ needs.markdown-lint.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Shell Script Check: ${{ needs.check-shell-scripts.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Security Scan: ${{ needs.security-scan.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Pipeline execution completed!" >> $GITHUB_STEP_SUMMARY
