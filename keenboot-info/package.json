@@ -1,0 +1,21 @@
+{
+  "name": "keenboot-info",
+  "version": "1.0.0",
+  "description": "KeenBoot Device Information Interface - Интерфейс информации об устройстве",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx http-server -p 8080",
+    "dev": "npx http-server -p 8080 -c-1"
+  },
+  "keywords": [
+    "keenboot",
+    "router",
+    "device-info",
+    "dashboard"
+  ],
+  "author": "yeezyio",
+  "license": "MIT",
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}
