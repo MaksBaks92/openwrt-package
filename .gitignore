@@ -1,0 +1,64 @@
+# OpenWRT Build Artifacts
+*.o
+*.ko
+*.a
+*.so
+*.so.*
+*.ipk
+*.bin
+*.img
+
+# Build directories
+/bin/
+/build_dir/
+/staging_dir/
+/tmp/
+/logs/
+
+# Package build artifacts
+/dl/
+/feeds/
+.config
+.config.old
+*.orig
+
+# Editor and IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Temporary files
+*.tmp
+*.bak
+*.log
+*.cache
+
+# Git submodule directories (managed by git)
+# Note: submodule directories are tracked but their contents are managed separately
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Node.js (if any web interfaces use it)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Go build artifacts
+vendor/
+*.test
+*.out
+
+# Test coverage
+coverage/
+*.cover
+.coverage
